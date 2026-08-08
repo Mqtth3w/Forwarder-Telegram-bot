@@ -325,10 +325,11 @@ async function updateCurrentState(url, db, dest, pc = false, s = false) {
  * 
  * @param {Request} request - The HTTP request object representing the incoming request.
  * @param {ExecutionContext} env - The environment object containing runtime information, such as bindings.
+ * @param {ExecutionContext} ctx - The execution context used to run background tasks with waitUntil().
  * @returns {Promise<Response>} A Promise that resolves to a Response object, which will be returned as the response to the incoming request.
  */
 export default {
-	async fetch(request, env) {
+	async fetch(request, env, ctx) {
 		const secret_token = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
 		if (secret_token !== env.SECRET_TOKEN) {
 			return new Response("Authentication Failed.", { status: 403 });
@@ -498,7 +499,9 @@ export default {
 							try {
 								const { results } = await env.db.prepare("SELECT id FROM users").all();
 								if (results.length > 0) {
-									await sendBroadcastMessage(url, env.DESTINATION, msg, results.map(row => row.id));
+									ctx.waitUntil(
+										sendBroadcastMessage(url, env.DESTINATION, msg, results.map(row => row.id))
+									);
 									await sendMessage(url, env.DESTINATION, "Message broadcasted.", pc_dest, silent_dest);
 								}
 								else {
