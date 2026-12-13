@@ -118,7 +118,7 @@ async function forwardMessage(url, cId, fcId, mId, pc = true, s = false) {
  */
 async function sendFormatMessage(url, dest, res, pc = true, s = false) {
 	if (res.length === 0) {
-		await sendMessage(url, dest, "No users.", pc_dest);
+		await sendMessage(url, dest, "No users.", pc);
 		return;
 	}
 	let total = 0;
@@ -144,7 +144,7 @@ async function sendFormatMessage(url, dest, res, pc = true, s = false) {
 			if (i === res.length - 1) {
 				message += `total: ${total}.\ntotal blocked: ${total_blocked}.`;
 			}
-			await sendMessage(url, dest, message, pc_dest, s);
+			await sendMessage(url, dest, message, pc, s);
 			message = ""; 
 		}
     }
