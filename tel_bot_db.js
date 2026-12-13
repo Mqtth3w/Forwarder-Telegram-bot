@@ -167,7 +167,7 @@ async function sendBroadcastMessage(url, dest, msg, users, pc = true, s = false)
     for (const userId of users) {
         try {
             await sendMessage(url, userId, msg, pc, s);
-            await new Promise(resolve => setTimeout(resolve, 35)); // Avoid hitting rate limits (30 messages/second)
+            await new Promise(resolve => setTimeout(resolve, 33)); // Avoid hitting rate limits (30 messages/second)
         } catch (err) {
             await sendMessage(url, dest, `An error occurred while broadcasting to the user ${userId}: ${err}.`, pc, s, userId);
         }
