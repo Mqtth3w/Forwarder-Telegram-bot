@@ -90,18 +90,19 @@ async function deleteMessage(url, cId, mId) {
  * @returns {Promise<void>} - This function does not return a value.
  */
 async function forwardMessage(url, cId, fcId, mId, pc = true, s = false) {
+	let payload = {
+		chat_id: cId,
+		from_chat_id: fcId,
+		message_id: mId,
+		protect_content: pc,
+		disable_notification: s,
+	};
 	await fetch(url + 'forwardMessage', {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
 		},
-		body: JSON.stringify({
-			chat_id: cId,
-			from_chat_id: fcId,
-			message_id: mId,
-			protect_content: pc,
-			disable_notification: s,
-		}),
+		body: JSON.stringify(payload),
 	});
 };
 
@@ -166,7 +167,7 @@ async function sendBroadcastMessage(url, dest, msg, users, pc = true, s = false)
     for (const userId of users) {
         try {
             await sendMessage(url, userId, msg, pc, s);
-            await new Promise(resolve => setTimeout(resolve, 40)); // Avoid hitting rate limits (30 messages/second)
+            await new Promise(resolve => setTimeout(resolve, 35)); // Avoid hitting rate limits (30 messages/second)
         } catch (err) {
             await sendMessage(url, dest, `An error occurred while broadcasting to the user ${userId}: ${err}.`, pc, s, userId);
         }
