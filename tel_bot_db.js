@@ -28,33 +28,63 @@ let silent_dest = false;
  * @param {boolean} [pc=true] - Whether to protect the content of the message. Defaults to true.
  * @param {boolean} [s=false] - If true, disables notification for the message. Defaults to false.
  * @param {number|string} [prf] - The chat ID for the profile, used to generate an inline keyboard with a link to the user profile.
- * @returns {Promise<void>} - This function does not return a value.
+ * @param {object} [extraKeyboard] - The chat ID for the profile, used to generate an inline keyboard with a link to the user profile.
+ * @returns {Promise<any>} - This function return the Telegram response after sendMessage API.
  */
-async function sendMessage(url, cId, txt, pc = true, s = false, prf) {
+async function sendMessage(url, cId, txt, pc = true, s = false, prf, extraKeyboard) {
 	let payload = {
 		chat_id: cId,
 		text: txt,
 		protect_content: pc,
 		disable_notification: s,
 	};
-	if (prf) {
-		payload.reply_markup = {
-			inline_keyboard: [[
+	if (prf || extraKeyboard) {
+		payload.reply_markup = { inline_keyboard: [] };
+		if (prf) {
+			payload.reply_markup.inline_keyboard.push([
 				{
 					text: "User Profile",
 					url: `tg://user?id=${prf}`,
 				}
-			]]
-		};
+			]);
+		}
+		if (extraKeyboard?.inline_keyboard) {
+			payload.reply_markup.inline_keyboard.push(...extraKeyboard.inline_keyboard);
+		}
 	}
-	await fetch(url + 'sendMessage', {
+	const response = await fetch(url + 'sendMessage', {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify(payload),
-	}); 
+	});
+	const data = await response.json();
+	return data.result;
 };
+
+
+/**
+ * Create and return the inline kayboard with data to pin/unpin messages.
+ *
+ * @param {number|string} cId - The chat ID of the user to pin the message in that chat.
+ * @param {number|string} mId - The message ID of the message to be pinned.
+ * @returns {object} - This function return an inline keyboard with the pin/unpin buttons and its data.
+ */
+function pinKeyboard(cId, mId) {
+	return {
+		inline_keyboard: [[
+			{
+				text: "Pin",
+				callback_data: `pin:${cId}:${mId}`,
+			},
+			{
+				text: "Unpin",
+				callback_data: `unpin:${cId}:${mId}`,
+			}
+		]]
+	};
+}
 
 /**
  * Delete a text message by ID, sent via a Telegram bot.
@@ -149,6 +179,76 @@ async function sendFormatMessage(url, dest, res, pc = true, s = false) {
 			message = ""; 
 		}
     }
+};
+
+/**
+ * Pin the specified message in the specified chat if the message exists.
+ *
+ * @param {string} url - The root URL for the Telegram bot API, e.g., `https://api.telegram.org/bot<token>/`.
+ * @param {number|string} cId - The chat ID of the user to pin the message in that chat.
+ * @param {number} mId - The message ID of the message to be pinned.
+ * @param {boolean} [dn=false] - Whether to disable the pinned message notification. Defaults to false.
+ * @returns {Promise<any>} - This function return the Telegram response after pinChatMessage API.
+ */
+async function pinChatMessage(url, cId, mId, dn = false) {
+	let payload = {
+		chat_id: cId,
+		message_id: mId,
+		disable_notification: dn,
+	};
+	const response = await fetch(url + 'pinChatMessage', {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(payload),
+	});
+	const data = await response.json();
+	return data.result;
+};
+
+/**
+ * Unpin the specified message in the specified chat if the message exists and is pinned.
+ *
+ * @param {string} url - The root URL for the Telegram bot API, e.g., `https://api.telegram.org/bot<token>/`.
+ * @param {number|string} cId - The chat ID of the user to unpin the message in that chat.
+ * @returns {Promise<any>} - This function return the Telegram response after pinChatMessage API.
+ */
+async function unpinChatMessage(url, cId, mId) {
+	let payload = {
+		chat_id: cId,
+		message_id: mId,
+	};
+	const response = await fetch(url + 'unpinChatMessage', {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(payload),
+	});
+	const data = await response.json();
+	return data.result;
+};
+
+/**
+ * Unpin all messages in the specified chat if there are pinned messages.
+ *
+ * @param {string} url - The root URL for the Telegram bot API, e.g., `https://api.telegram.org/bot<token>/`.
+ * @param {number|string} cId - The chat ID of the user to unpin the message in that chat.
+ * @param {number} mId - The message ID of the message to be unpinned.
+ * @returns {Promise<void>} - This function does not return a value.
+ */
+async function unpinAllChatMessages(url, cId) {
+	let payload = {
+		chat_id: cId,
+	};
+	await fetch(url + 'unpinAllChatMessages', {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify(payload),
+	});
 };
 
 /**
@@ -258,14 +358,15 @@ async function sendMedia(url, msg, dest, cId, pc = true, pc_d = false, s = false
 		payload[method2] = fileId;
 	}
 
-	await fetch(url + `${method}`, {
+	const response = await fetch(url + `${method}`, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify(payload),
 	});
-	await sendMessage(url, dest, `${methodr} sent to ${cId}.`, pc_d, s_d, cId);
+	const data = await response.json();
+	await sendMessage(url, dest, `${methodr} sent to ${cId}.`, pc_d, s_d, cId, pinKeyboard(cId, data.result.message_id));
 };
 
 /**
@@ -336,9 +437,60 @@ export default {
 			return new Response("Authentication Failed.", { status: 403 });
 		}
 		if (request.method === "POST") {
+			let url = `https://api.telegram.org/bot${env.API_KEY}/`;
 			const payload = await request.json();
-			if ('message' in payload) {
-				let url = `https://api.telegram.org/bot${env.API_KEY}/`;
+			if ('message' in payload && payload.message.pinned_message) {
+				return new Response("OK", { status: 200 });
+			}
+			if ('callback_query' in payload) {
+				const callback = payload.callback_query;
+				let answerText = "";
+				try {
+					// Only the destination is allowed to use these buttons.
+					if (
+						String(callback.from.id) !== String(env.DESTINATION) ||
+						String(callback.message?.chat?.id) !== String(env.DESTINATION)
+					) {
+						throw new Error("Unauthorized.");
+					}
+					const parts = (callback.data || "").split(":");
+					const action = parts[0];
+					const chatId = parts[1];
+					const messageId = parts[2];
+					if (
+						!["pin", "unpin"].includes(action) ||
+						!chatId ||
+						! /^\d+$/.test(chatId) ||
+						!messageId ||
+						! /^\d+$/.test(messageId)
+					) {
+						throw new Error("Invalid button data.");
+					}
+					if (action === "pin") {
+						await pinChatMessage(url, chatId, messageId);
+						answerText = "Message pinned.";
+					}
+					else {
+						await unpinChatMessage(url, chatId, messageId);
+						answerText = "Message unpinned.";
+					}
+				}
+				catch (err) {
+					answerText = `Error: ${err.message || err}`;
+				}
+				await fetch(url + "answerCallbackQuery", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						callback_query_id: callback.id,
+						text: answerText,
+						show_alert: false,
+					}),
+				});
+			}
+			else if ('message' in payload) {
 				await getCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
 				let chatId = payload.message.chat.id.toString();
 				const messageId = payload.message.message_id;
@@ -362,8 +514,8 @@ export default {
 								}
 							} else {
 								if (text) {
-									await sendMessage(url, senderId, text, pc_user, silent_user);
-									await sendMessage(url, env.DESTINATION, `Reply sent to ${senderId}.`, pc_dest, silent_dest, senderId);
+									const sentMessage = await sendMessage(url, senderId, text, pc_user, silent_user);
+									await sendMessage(url, env.DESTINATION, `Reply sent to ${senderId}.`, pc_dest, silent_dest, senderId, pinKeyboard(senderId, sentMessage.message_id));
 								}
 								else {
 									await sendMedia(url, payload.message, env.DESTINATION, senderId, pc_user, pc_dest, silent_user, silent_dest);
@@ -551,13 +703,24 @@ export default {
 							`Dest sound notifications enabled: ${silent_dest}`;
 						await sendMessage(url, env.DESTINATION, message, pc_dest, silent_dest, pinned_usr);
 					}
+					else if (command === "/unpinallmsg") {
+						let infoBlock = text.split(" ");
+						let whereChat = infoBlock[1];
+						if (whereChat && Number(whereChat) > 0) {
+							await unpinAllChatMessages(url, whereChat);
+							await sendMessage(url, env.DESTINATION, "All pinned messages have been removed, if there were any.", pc_dest, silent_dest);
+						}
+						else {
+							await sendMessage(url, env.DESTINATION, "To unpin all messages for a user you must provide the userId.", pc_dest, silent_dest);
+						}
+					}
 					else if (payload.message.entities && payload.message.entities.length > 0 && payload.message.entities[0].type === "bot_command") { 
 						await sendMessage(url, env.DESTINATION, `Hey chief! Invalid command, check the User guide at ${user_guide}.`, pc_dest, silent_dest);
 					}
 					else if (pinned_usr) {
 						if (text) {
-							await sendMessage(url, pinned_usr, text, pc_user);
-							await sendMessage(url, env.DESTINATION, `Reply sent to ${pinned_usr}.`, pc_dest, silent_dest, pinned_usr);
+							const sentMessage = await sendMessage(url, pinned_usr, text, pc_user);
+							await sendMessage(url, env.DESTINATION, `Reply sent to ${pinned_usr}.`, pc_dest, silent_dest, pinned_usr, pinKeyboard(pinned_usr, sentMessage.message_id));
 						}
 						else {
 							await sendMedia(url, payload.message, env.DESTINATION, pinned_usr, pc_user, pc_dest, silent_user, silent_dest);
@@ -607,6 +770,16 @@ export default {
 						else if (text === "/help") {
 							await sendMessage(url, chatId, `This bot forward all messages you send to ${nick}. Through this bot, ${nick} can reply you.`, pc_user, silent_user);
 							await sendMessage(url, env.DESTINATION, username ? `${info} @${username} ${extraInfo} typed /help.` : `${info} ${extraInfo} typed /help.`, pc_dest, silent_dest, chatId);
+						}
+						else if (text === "/support") {
+							const message =  "Crypto: \n BTC - bc1qmghylewphuxsd7khyn2pkpakmewyjm9qjfqkjt \n Network: Bitcoin \n\n" +
+											"Contact me for different assests. \n\n" +
+											"Sponsor: \n GitHub sponsor - https://github.com/sponsors/Mqtth3w, you can also sponsor just one time. \n\n" + 
+											"Buy me a pizza - https://buymeacoffee.com/mqtth3w \n\n" +
+											"liberapay sponsor - https://liberapay.com/mqtth3w \n\n" +
+											"Donate to support my projects.";
+							await sendMessage(url, chatId, message, pc_user, silent_user);
+							await sendMessage(url, env.DESTINATION, username ? `${info} @${username} ${extraInfo} typed /support.` : `${info} ${extraInfo} typed /support.`, pc_dest, silent_dest, chatId);
 						}
 						else {
 							await sendMessage(url, chatId, `Message sent to ${nick}.`, pc_user, silent_user);
