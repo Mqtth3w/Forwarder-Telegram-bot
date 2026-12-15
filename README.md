@@ -70,7 +70,7 @@ https://t.me/Mqtth3w_support_bot
   - Tap the "Delete" button in the inline keyboard of the service message sent after your reply.
   - Do reply at the message with the ID of the sender with `/del <ID of message to be deleted>`. Understand the ID may be difficult. Once a user type you, you get a subsequent message with their info and the ID of the message that the user sent, if you reply immediately the user and you want to delete the reply then you need to reply to the message with the ID of sender with `/del <prev_msg_id + 5>` this is because the IDs are incremental: +1 because the bot send to user "message sent", +2 because the message is forward to you, +3 because the subsequent info message, +4 for your reply in the bot chat, then +5 is your reply sent to that user. If you wait and do not delete the message immediately then you need to count all messages into the middle (from the "message sent" of the bot to your reply +1). You can also delete the messages sent by the bot, by the user, etc, the whole chat one by one by their ID. Counting IDs can be difficult when many users are typing at the same time.
 - To pin or unpin a message, simply click the **"Pin"** or **"Unpin"** button in the inline keyboard attached to the service message sent by the bot after each reply to a user. The selected action will pin or unpin the corresponding message in the user's chat. You can also pin or unpin media such as photos, stickers and so on.
-- `/unpinallmsg <User ID>` unpins all messages pinned in the chat of the specified user.
+- `/unpinallmsg <User ID>` unpins all messages pinned by DESTINATION in the chat of the specified user.
 
 
 # 🛠️ To do 
