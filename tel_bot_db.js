@@ -465,7 +465,7 @@ export default {
 					await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} pinned the following message.`, pc_dest, silent_dest, chatId);
 					const result = await forwardMessage(url, env.DESTINATION, chatId, pinnedMessageId, pc_dest, silent_dest);
 					if (!result.ok) {
-						await sendMessage(url, env.DESTINATION, `The user pinned a message sent by ${nick}(DESTINATION) with protect content active. Then it cannot be forwarded.`, pc_dest, silent_dest);
+						await sendMessage(url, env.DESTINATION, "The user pinned a message sent by you with protect content active. Then it cannot be forwarded.", pc_dest, silent_dest);
 					}
 				}
 			}
@@ -730,7 +730,7 @@ export default {
 						let whereChat = infoBlock[1];
 						if (whereChat && Number(whereChat) > 0) {
 							await unpinAllChatMessages(url, whereChat);
-							await sendMessage(url, env.DESTINATION, `All pinned messages by ${nick}(DESTINATION) have been removed for the specified chat ${whereChat}, if there were any.`, pc_dest, silent_dest, whereChat);
+							await sendMessage(url, env.DESTINATION, `All pinned messages by you have been removed for the specified chat ${whereChat}, if there were any.`, pc_dest, silent_dest, whereChat);
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "To unpin all messages for a user you must provide the userId.", pc_dest, silent_dest);
