@@ -100,7 +100,7 @@ function messageActionsKeyboard(cId, mId) {
  * @param {string} url - The root URL for the Telegram bot API, e.g., `https://api.telegram.org/bot<token>/`.
  * @param {number|string} cId - The chat ID of the user target chat to delete the message.
  * @param {number} mId - The text message ID to be deleted.
- * @returns {Promise<void>} - This function return the Telegram response after deleteMessage API.
+ * @returns {Promise<any>} - This function return the Telegram response after deleteMessage API.
  */
 async function deleteMessage(url, cId, mId) {
 	let payload = {
@@ -127,7 +127,7 @@ async function deleteMessage(url, cId, mId) {
  * @param {number} mId - The message ID of the message to be forwarded.
  * @param {boolean} [pc=true] - Whether to protect the content of the message. Defaults to true.
  * @param {boolean} [s=false] - If true, disables notification for the message. Defaults to false.
- * @returns {Promise<void>} - This function does not return a value.
+ * @returns {Promise<any>} - This function return the Telegram response after forwardMessage API.
  */
 async function forwardMessage(url, cId, fcId, mId, pc = true, s = false) {
 	let payload = {
@@ -137,13 +137,15 @@ async function forwardMessage(url, cId, fcId, mId, pc = true, s = false) {
 		protect_content: pc,
 		disable_notification: s,
 	};
-	await fetch(url + 'forwardMessage', {
+	const response = await fetch(url + 'forwardMessage', {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify(payload),
 	});
+	const data = await response.json();
+	return data;
 };
 
 /**
@@ -245,7 +247,6 @@ async function unpinChatMessage(url, cId, mId) {
  *
  * @param {string} url - The root URL for the Telegram bot API, e.g., `https://api.telegram.org/bot<token>/`.
  * @param {number|string} cId - The chat ID of the user to unpin the message in that chat.
- * @param {number} mId - The message ID of the message to be unpinned.
  * @returns {Promise<void>} - This function does not return a value.
  */
 async function unpinAllChatMessages(url, cId) {
@@ -450,9 +451,25 @@ export default {
 			let url = `https://api.telegram.org/bot${env.API_KEY}/`;
 			const payload = await request.json();
 			if ('message' in payload && payload.message.pinned_message) {
-				return new Response("OK", { status: 200 });
+				const chatId = String(payload.message.chat.id);
+				const pinnedMessageId = payload.message.pinned_message.message_id;
+				if (chatId !== String(env.DESTINATION)) {
+					const first_name = payload.message.from.first_name;
+					const last_name = payload.message.from.last_name;
+					const username = payload.message.from.username;
+					const user = `${first_name} ${last_name}`.trim();
+					const info = `${chatId}  ${user}${username ? ` @${username}` : ""}`;
+					const lang = payload.message.from.language_code;
+					const is_bot = payload.message.from.is_bot.toString();
+					let extraInfo = `language_code:${lang} is_bot:${is_bot}`;
+					await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} pinned the following message.`, pc_dest, silent_dest, chatId);
+					const result = await forwardMessage(url, env.DESTINATION, chatId, pinnedMessageId, pc_dest, silent_dest);
+					if (!result.ok) {
+						await sendMessage(url, env.DESTINATION, `The user pinned a message sent by ${nick}(DESTINATION) with protect content active. Then it cannot be forwarded.`, pc_dest, silent_dest);
+					}
+				}
 			}
-			if ('callback_query' in payload) {
+			else if ('callback_query' in payload) {
 				const callback = payload.callback_query;
 				let answerText = "";
 				try {
@@ -713,7 +730,7 @@ export default {
 						let whereChat = infoBlock[1];
 						if (whereChat && Number(whereChat) > 0) {
 							await unpinAllChatMessages(url, whereChat);
-							await sendMessage(url, env.DESTINATION, "All pinned messages have been removed, if there were any.", pc_dest, silent_dest);
+							await sendMessage(url, env.DESTINATION, `All pinned messages by ${nick}(DESTINATION) have been removed for the specified chat ${whereChat}, if there were any.`, pc_dest, silent_dest, whereChat);
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "To unpin all messages for a user you must provide the userId.", pc_dest, silent_dest);
@@ -748,11 +765,8 @@ export default {
 						const first_name = payload.message.from.first_name;
 						const last_name = payload.message.from.last_name;
 						const username = payload.message.from.username;
-						let user = first_name;
-						if (last_name) { 
-							user = user + " " + last_name;
-						}
-						let info = chatId + "  " + user;
+						const user = `${first_name} ${last_name}`.trim();
+						const info = `${chatId}  ${user}${username ? ` @${username}` : ""}`;
 						const lang = payload.message.from.language_code;
 						const is_bot = payload.message.from.is_bot.toString();
 						let extraInfo = `language_code:${lang} is_bot:${is_bot} prev_msg_id:${messageId}`;
@@ -767,14 +781,14 @@ export default {
 								else {
 									await sendMessage(url, chatId, `Welcome back, ${user}!`, pc_user, silent_user);
 								}
-								await sendMessage(url, env.DESTINATION, username ? `${info} @${username} ${extraInfo} started the bot.`	: `${info} ${extraInfo} started the bot.`, pc_dest, silent_dest, chatId);
+								await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} started the bot.`, pc_dest, silent_dest, chatId);
 							} catch (err) {
 								await sendMessage(url, env.DESTINATION, `An error occurred while saving the new user: ${err}.`, pc_dest, silent_dest, chatId);
 							}
 						}
 						else if (text === "/help") {
 							await sendMessage(url, chatId, `This bot forward all messages you send to ${nick}. Through this bot, ${nick} can reply you.`, pc_user, silent_user);
-							await sendMessage(url, env.DESTINATION, username ? `${info} @${username} ${extraInfo} typed /help.` : `${info} ${extraInfo} typed /help.`, pc_dest, silent_dest, chatId);
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /help.`, pc_dest, silent_dest, chatId);
 						}
 						else if (text === "/support") {
 							const message =  "Crypto: \n BTC - bc1qmghylewphuxsd7khyn2pkpakmewyjm9qjfqkjt \n Network: Bitcoin \n\n" +
@@ -784,12 +798,12 @@ export default {
 											"liberapay sponsor - https://liberapay.com/mqtth3w \n\n" +
 											"Donate to support my projects.";
 							await sendMessage(url, chatId, message, pc_user, silent_user);
-							await sendMessage(url, env.DESTINATION, username ? `${info} @${username} ${extraInfo} typed /support.` : `${info} ${extraInfo} typed /support.`, pc_dest, silent_dest, chatId);
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /support.`, pc_dest, silent_dest, chatId);
 						}
 						else {
 							await sendMessage(url, chatId, `Message sent to ${nick}.`, pc_user, silent_user);
 							await forwardMessage(url, env.DESTINATION, chatId, messageId, pc_dest, silent_dest);
-							await sendMessage(url, env.DESTINATION, username ? `${info} @${username} ${extraInfo}.` : `${info} ${extraInfo}.`, pc_dest, silent_dest, chatId);
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo}.`, pc_dest, silent_dest, chatId);
 						}
 					}
 				}
