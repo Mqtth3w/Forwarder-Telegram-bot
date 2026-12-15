@@ -69,20 +69,28 @@ async function sendMessage(url, cId, txt, pc = true, s = false, prf, extraKeyboa
  *
  * @param {number|string} cId - The chat ID of the user to pin the message in that chat.
  * @param {number|string} mId - The message ID of the message to be pinned.
- * @returns {object} - This function return an inline keyboard with the pin/unpin buttons and its data.
+ * @returns {object} - This function return an inline keyboard with Pin, Unpin and Delete buttons.
  */
-function pinKeyboard(cId, mId) {
+function messageActionsKeyboard(cId, mId) {
 	return {
-		inline_keyboard: [[
-			{
-				text: "Pin",
-				callback_data: `pin:${cId}:${mId}`,
-			},
-			{
-				text: "Unpin",
-				callback_data: `unpin:${cId}:${mId}`,
-			}
-		]]
+		inline_keyboard: [
+			[
+				{
+					text: "Pin",
+					callback_data: `pin:${cId}:${mId}`,
+				},
+				{
+					text: "Unpin",
+					callback_data: `unpin:${cId}:${mId}`,
+				}
+			],
+			[
+				{
+					text: "Delete",
+					callback_data: `delete:${cId}:${mId}`,
+				}
+			]
+		]
 	};
 }
 
@@ -92,20 +100,22 @@ function pinKeyboard(cId, mId) {
  * @param {string} url - The root URL for the Telegram bot API, e.g., `https://api.telegram.org/bot<token>/`.
  * @param {number|string} cId - The chat ID of the user target chat to delete the message.
  * @param {number} mId - The text message ID to be deleted.
- * @returns {Promise<void>} - This function does not return a value.
+ * @returns {Promise<void>} - This function return the Telegram response after deleteMessage API.
  */
 async function deleteMessage(url, cId, mId) {
 	let payload = {
 		chat_id: cId,
 		message_id: mId,
 	};
-	await fetch(url + 'deleteMessage', {
+	const response = await fetch(url + 'deleteMessage', {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify(payload),
 	}); 
+	const data = await response.json();
+	return data.result;
 };
 
 /**
@@ -366,7 +376,7 @@ async function sendMedia(url, msg, dest, cId, pc = true, pc_d = false, s = false
 		body: JSON.stringify(payload),
 	});
 	const data = await response.json();
-	await sendMessage(url, dest, `${methodr} sent to ${cId}.`, pc_d, s_d, cId, pinKeyboard(cId, data.result.message_id));
+	await sendMessage(url, dest, `${methodr} sent to ${cId}.`, pc_d, s_d, cId, messageActionsKeyboard(cId, data.result.message_id));
 };
 
 /**
@@ -458,21 +468,26 @@ export default {
 					const chatId = parts[1];
 					const messageId = parts[2];
 					if (
-						!["pin", "unpin"].includes(action) ||
+						!["pin", "unpin", "delete"].includes(action) ||
 						!chatId ||
-						! /^\d+$/.test(chatId) ||
+						!/^\d+$/.test(chatId) ||
 						!messageId ||
-						! /^\d+$/.test(messageId)
+						!/^\d+$/.test(messageId)
 					) {
 						throw new Error("Invalid button data.");
 					}
+
 					if (action === "pin") {
 						await pinChatMessage(url, chatId, messageId);
-						answerText = "Message pinned.";
+						answerText = "Message pinned, if exists.";
 					}
-					else {
+					else if (action === "unpin") {
 						await unpinChatMessage(url, chatId, messageId);
-						answerText = "Message unpinned.";
+						answerText = "Message unpinned, if exists.";
+					}
+					else if (action === "delete") {
+						await deleteMessage(url, chatId, messageId);
+						answerText = "Message deleted, if exists.";
 					}
 				}
 				catch (err) {
@@ -515,25 +530,15 @@ export default {
 							} else {
 								if (text) {
 									const sentMessage = await sendMessage(url, senderId, text, pc_user, silent_user);
-									await sendMessage(url, env.DESTINATION, `Reply sent to ${senderId}.`, pc_dest, silent_dest, senderId, pinKeyboard(senderId, sentMessage.message_id));
+									await sendMessage(url, env.DESTINATION, `Reply sent to ${senderId}.`, pc_dest, silent_dest, senderId, messageActionsKeyboard(senderId, sentMessage.message_id));
 								}
 								else {
 									await sendMedia(url, payload.message, env.DESTINATION, senderId, pc_user, pc_dest, silent_user, silent_dest);
 								}
 							}
 						}
-						else if (command === "/del") {
-							let infoDel = text.split(" ");
-							if (infoDel[1] && Number(infoDel[1]) > 0) {
-								await deleteMessage(url, Number(infoDel[1]), payload.message.reply_to_message.message_id + 1);
-								await sendMessage(url, env.DESTINATION, `Message ${payload.message.reply_to_message.message_id + 1} deleted if present from chat ${infoDel[1]}.`, pc_dest, silent_dest, senderId);
-							}
-							else {
-								await sendMessage(url, env.DESTINATION, "Invalid User ID. Then, it is not possible to delete the message.", pc_dest, silent_dest);
-							}
-						}
 						else {
-							await sendMessage(url, env.DESTINATION, "To reply, reply only to messages starting with an user ID.", pc_dest, silent_dest);
+							await sendMessage(url, env.DESTINATION, "To reply a specified user, reply only to messages starting with an user ID or pin a user.", pc_dest, silent_dest);
 						}
 					}
 					else if (command === "/start") {
@@ -720,7 +725,7 @@ export default {
 					else if (pinned_usr) {
 						if (text) {
 							const sentMessage = await sendMessage(url, pinned_usr, text, pc_user);
-							await sendMessage(url, env.DESTINATION, `Reply sent to ${pinned_usr}.`, pc_dest, silent_dest, pinned_usr, pinKeyboard(pinned_usr, sentMessage.message_id));
+							await sendMessage(url, env.DESTINATION, `Reply sent to ${pinned_usr}.`, pc_dest, silent_dest, pinned_usr, messageActionsKeyboard(pinned_usr, sentMessage.message_id));
 						}
 						else {
 							await sendMedia(url, payload.message, env.DESTINATION, pinned_usr, pc_user, pc_dest, silent_user, silent_dest);
