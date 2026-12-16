@@ -454,6 +454,7 @@ export default {
 				const chatId = String(payload.message.chat.id);
 				const pinnedMessageId = payload.message.pinned_message.message_id;
 				if (chatId !== String(env.DESTINATION)) {
+					await getCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
 					const first_name = payload.message.from.first_name;
 					const last_name = payload.message.from.last_name;
 					const username = payload.message.from.username;
@@ -734,6 +735,40 @@ export default {
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "To unpin all messages for a user you must provide the userId.", pc_dest, silent_dest);
+						}
+					}
+					else if (command === "/stats") {
+						try {
+							const { results } = await env.db.prepare(`
+								SELECT
+									COUNT(*) AS total_users,
+									SUM(CASE WHEN isblocked = 'true' THEN 1 ELSE 0 END) AS blocked,
+									SUM(CASE WHEN is_bot = 'true' THEN 1 ELSE 0 END) AS bots
+								FROM users
+							`).all();
+							const stats = results[0];
+							await sendMessage(url, env.DESTINATION,
+								`Stats\n\nTotal users: ${stats.total_users}\nBlocked: ${stats.blocked}\nBots: ${stats.bots}`,
+								pc_dest, silent_dest
+							);
+						} catch (err) {
+							await sendMessage(url, env.DESTINATION, `An error occurred while getting stats: ${err}.`, pc_dest, silent_dest);
+						}
+					}
+					else if (command === "/search") {
+						let infoBlock = text.split(" ");
+						let username = infoBlock[1];
+						if (username) {
+							try {
+								const { results } = await env.db.prepare("SELECT * FROM users WHERE LOWER(username) like LOWER(?)")
+									.bind(`%${username}%`).all();
+								await sendFormatMessage(url, env.DESTINATION, results, pc_dest, silent_dest);
+							} catch (err) {
+								await sendMessage(url, env.DESTINATION, `An error occurred while searching the username ${username}: ${err}.`, pc_dest, silent_dest);
+							}
+						} 
+						else {
+							await sendMessage(url, env.DESTINATION, "To search a user you must provide an username.", pc_dest, silent_dest);
 						}
 					}
 					else if (payload.message.entities && payload.message.entities.length > 0 && payload.message.entities[0].type === "bot_command") { 
