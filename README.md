@@ -46,6 +46,7 @@ https://t.me/Mqtth3w_support_bot
 - Start the bot.
 - Send a message to the bot to send a message to DESTINATION.
 - Send `/help` to see what the bot do: "This bot forward all messages you send to &lt;your nick&gt;. Through this bot, &lt;your nick&gt; can reply you.".
+- Send `/support` to see support methods or message.
 ### 😎 DESTINATION 
 - Start the bot.
 - To reply do reply at the message with the ID of the sender. You can reply with text, photo, video, audio, voice, animation, sticker, contact, document and location.
