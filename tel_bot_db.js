@@ -10,6 +10,12 @@ const nick = "Mqtth3w"; // Change it with your nickname (NOT something linkable 
 let susp_info = "Sorry, the service is temporarily suspended.";
 const user_guide = "https://github.com/Mqtth3w/Forwarder-Telegram-bot/tree/main#user-guide";
 const faq = "https://github.com/Mqtth3w/Forwarder-Telegram-bot/tree/main#faq";
+const supportMessage =  "Crypto: \n BTC - bc1qmghylewphuxsd7khyn2pkpakmewyjm9qjfqkjt \n Network: Bitcoin \n\n" +
+						"Contact me for different assests. \n\n" +
+						"Sponsor: \n GitHub sponsor - https://github.com/sponsors/Mqtth3w, you can also sponsor just one time. \n\n" + 
+						"Buy me a pizza - https://buymeacoffee.com/mqtth3w \n\n" +
+						"liberapay sponsor - https://liberapay.com/mqtth3w \n\n" +
+						"Donate to support my projects.";
 // Default state
 let suspended = false;
 let custom_susp = "";
@@ -27,29 +33,20 @@ let silent_dest = false;
  * @param {string} txt - The text message to be sent.
  * @param {boolean} [pc=true] - Whether to protect the content of the message. Defaults to true.
  * @param {boolean} [s=false] - If true, disables notification for the message. Defaults to false.
- * @param {number|string} [prf] - The chat ID for the profile, used to generate an inline keyboard with a link to the user profile.
- * @param {object} [extraKeyboard] - The chat ID for the profile, used to generate an inline keyboard with a link to the user profile.
+ * @param {object} [keyboard] - An inline keyboard with buttons to show under the message.
  * @returns {Promise<any>} - This function return the Telegram response after sendMessage API.
  */
-async function sendMessage(url, cId, txt, pc = true, s = false, prf, extraKeyboard) {
+async function sendMessage(url, cId, txt, pc = true, s = false, keyboard) {
 	let payload = {
 		chat_id: cId,
 		text: txt,
 		protect_content: pc,
 		disable_notification: s,
 	};
-	if (prf || extraKeyboard) {
+	if (keyboard) {
 		payload.reply_markup = { inline_keyboard: [] };
-		if (prf) {
-			payload.reply_markup.inline_keyboard.push([
-				{
-					text: "User Profile",
-					url: `tg://user?id=${prf}`,
-				}
-			]);
-		}
-		if (extraKeyboard?.inline_keyboard) {
-			payload.reply_markup.inline_keyboard.push(...extraKeyboard.inline_keyboard);
+		if (keyboard?.inline_keyboard) {
+			payload.reply_markup.inline_keyboard.push(...keyboard.inline_keyboard);
 		}
 	}
 	const response = await fetch(url + 'sendMessage', {
@@ -65,15 +62,42 @@ async function sendMessage(url, cId, txt, pc = true, s = false, prf, extraKeyboa
 
 
 /**
- * Create and return the inline kayboard with data to pin/unpin messages.
+ * Create and return the inline kayboard for messages.
  *
- * @param {number|string} cId - The chat ID of the user to pin the message in that chat.
- * @param {number|string} mId - The message ID of the message to be pinned.
- * @returns {object} - This function return an inline keyboard with Pin, Unpin and Delete buttons.
+ * @param {number|string} [prf=null] - The chat ID of the user to show their profile or block.
+ * @param {number|string} [cId=null] - The chat ID of the user to pin/unpin/delete the messages in that chat.
+ * @param {number|string} [mId=null] - The message ID of the message to be pinned/unpinned/deleted.
+ * @param {boolean} [pu=false] - Wheter to show the pin/unpin message buttons.
+ * @param {boolean} [d=false] - Wheter to show the delete message button.
+ * @param {boolean} [bu=false] - Wheter to show the block/unblock buttons.
+ * @returns {object} - This function return an inline keyboard with buttons (userprofile/block/unblock/pin/unpin/delete).
  */
-function messageActionsKeyboard(cId, mId) {
-	return {
-		inline_keyboard: [
+function messageActionsKeyboard(prf = null, cId = null, mId = null, pu = false, d = false, bu = false) {
+	let keyboard = { inline_keyboard: [] };
+	if (prf) {
+		keyboard.inline_keyboard.push([
+			{
+				text: "User Profile",
+				url: `tg://user?id=${prf}`,
+			}
+		]);
+	}
+	if (bu) {
+		keyboard.inline_keyboard.push(
+			[
+				{
+					text: "Block",
+					callback_data: `block:${prf}`,
+				},
+				{
+					text: "Unblock",
+					callback_data: `Unblock:${prf}`,
+				}
+			]
+		);
+	}
+	if (pu) {
+		keyboard.inline_keyboard.push(
 			[
 				{
 					text: "Pin",
@@ -83,15 +107,20 @@ function messageActionsKeyboard(cId, mId) {
 					text: "Unpin",
 					callback_data: `unpin:${cId}:${mId}`,
 				}
-			],
+			]
+		);
+	}
+	if (d) {
+		keyboard.inline_keyboard.push(
 			[
 				{
 					text: "Delete",
 					callback_data: `delete:${cId}:${mId}`,
 				}
 			]
-		]
-	};
+		);
+	}
+	return keyboard;
 }
 
 /**
@@ -280,7 +309,7 @@ async function sendBroadcastMessage(url, dest, msg, users, pc = true, s = false)
             await sendMessage(url, userId, msg, pc, s);
             await new Promise(resolve => setTimeout(resolve, 33)); // Avoid hitting rate limits (30 messages/second)
         } catch (err) {
-            await sendMessage(url, dest, `An error occurred while broadcasting to the user ${userId}: ${err}.`, pc, s, userId);
+            await sendMessage(url, dest, `An error occurred while broadcasting to the user ${userId}: ${err}.`, pc, s, messageActionsKeyboard(userId));
         }
     }
 };
@@ -377,7 +406,7 @@ async function sendMedia(url, msg, dest, cId, pc = true, pc_d = false, s = false
 		body: JSON.stringify(payload),
 	});
 	const data = await response.json();
-	await sendMessage(url, dest, `${methodr} sent to ${cId}.`, pc_d, s_d, cId, messageActionsKeyboard(cId, data.result.message_id));
+	await sendMessage(url, dest, `${methodr} sent to ${cId}.`, pc_d, s_d, messageActionsKeyboard(cId, cId, data.result.message_id, true, true));
 };
 
 /**
@@ -463,7 +492,7 @@ export default {
 					const lang = payload.message.from.language_code;
 					const is_bot = payload.message.from.is_bot.toString();
 					let extraInfo = `language_code:${lang} is_bot:${is_bot}`;
-					await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} pinned the following message.`, pc_dest, silent_dest, chatId);
+					await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} pinned the following message.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
 					const result = await forwardMessage(url, env.DESTINATION, chatId, pinnedMessageId, pc_dest, silent_dest);
 					if (!result.ok) {
 						await sendMessage(url, env.DESTINATION, "The user pinned a message sent by you with protect content active. Then it cannot be forwarded.", pc_dest, silent_dest);
@@ -540,7 +569,7 @@ export default {
 								let infoDel = text.split(" ");
 								if (infoDel[1] && Number(infoDel[1]) > 0) {
 									await deleteMessage(url, senderId, Number(infoDel[1]));
-									await sendMessage(url, env.DESTINATION, `Message ${infoDel[1]} deleted if present from chat ${senderId}.`, pc_dest, silent_dest, senderId);
+									await sendMessage(url, env.DESTINATION, `Message ${infoDel[1]} deleted if present from chat ${senderId}.`, pc_dest, silent_dest, messageActionsKeyboard(senderId));
 								}
 								else {
 									await sendMessage(url, env.DESTINATION, "Invalid User ID. Then, it is not possible to delete the message.", pc_dest, silent_dest);
@@ -548,7 +577,7 @@ export default {
 							} else {
 								if (text) {
 									const sentMessage = await sendMessage(url, senderId, text, pc_user, silent_user);
-									await sendMessage(url, env.DESTINATION, `Reply sent to ${senderId}.`, pc_dest, silent_dest, senderId, messageActionsKeyboard(senderId, sentMessage.message_id));
+									await sendMessage(url, env.DESTINATION, `Reply sent to ${senderId}.`, pc_dest, silent_dest, messageActionsKeyboard(senderId, senderId, sentMessage.message_id, true, true));
 								}
 								else {
 									await sendMedia(url, payload.message, env.DESTINATION, senderId, pc_user, pc_dest, silent_user, silent_dest);
@@ -567,9 +596,9 @@ export default {
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							try {
 								await env.db.prepare("UPDATE users SET isblocked = ? WHERE id = ?").bind("true", infoBlock[1]).run();
-								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} blocked.`, pc_dest, silent_dest, infoBlock[1]);
+								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} blocked.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
 							} catch (err) {
-								await sendMessage(url, env.DESTINATION, `An error occurred while saving the blocked user: ${err}.`, pc_dest, silent_dest, infoBlock[1]);
+								await sendMessage(url, env.DESTINATION, `An error occurred while saving the blocked user: ${err}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
 							}
 						}
 						else {
@@ -581,9 +610,9 @@ export default {
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							try {
 								await env.db.prepare("UPDATE users SET isblocked = ? WHERE id = ?").bind("false", infoBlock[1]).run();
-								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} unblocked.`, pc_dest, silent_dest, infoBlock[1]);
+								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} unblocked.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
 							} catch (err) {
-								await sendMessage(url, env.DESTINATION, `An error occurred while saving the unblocked user: ${err}.`, pc_dest, silent_dest, infoBlock[1]);
+								await sendMessage(url, env.DESTINATION, `An error occurred while saving the unblocked user: ${err}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
 							}
 						}
 						else {
@@ -625,7 +654,7 @@ export default {
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							pinned_usr = infoBlock[1];
 							await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
-							await sendMessage(url, env.DESTINATION, `User ${pinned_usr} pinned.`, pc_dest, silent_dest, pinned_usr);
+							await sendMessage(url, env.DESTINATION, `User ${pinned_usr} pinned.`, pc_dest, silent_dest, messageActionsKeyboard(pinned_usr));
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "Invalid User ID.", pc_dest, silent_dest);
@@ -633,14 +662,15 @@ export default {
 					}
 					else if (command === "/unpin") {
 						let msg = `User ${pinned_usr} unpinned.`;
+						let ex_pinned = pinned_usr;
 						pinned_usr = "";
 						await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
-						await sendMessage(url, env.DESTINATION, msg, pc_dest, silent_dest, pinned_usr);
+						await sendMessage(url, env.DESTINATION, msg, pc_dest, silent_dest, messageActionsKeyboard(ex_pinned));
 					}
 					else if (command === "/show") {
 						let infoBlock = text.split(" ");
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
-							await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]}.`, pc_dest, silent_dest, infoBlock[1]);
+							await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "Invalid User ID.", pc_dest, silent_dest);
@@ -659,9 +689,9 @@ export default {
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							try {
 								await env.db.prepare("DELETE FROM users WHERE id = ?").bind(infoBlock[1]).run();
-								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} deleted (if exist).`, pc_dest, silent_dest, infoBlock[1]);
+								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} deleted (if exist).`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
 							} catch (err) {
-								await sendMessage(url, env.DESTINATION, `An error occurred while the user delete: ${err}.`, pc_dest, silent_dest, infoBlock[1]);
+								await sendMessage(url, env.DESTINATION, `An error occurred while the user delete: ${err}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
 							}
 						}
 						else {
@@ -724,14 +754,14 @@ export default {
 							`Protect content (dest side): ${pc_dest}\n` +
 							`User sound notifications enabled: ${silent_user}\n` +
 							`Dest sound notifications enabled: ${silent_dest}`;
-						await sendMessage(url, env.DESTINATION, message, pc_dest, silent_dest, pinned_usr);
+						await sendMessage(url, env.DESTINATION, message, pc_dest, silent_dest, messageActionsKeyboard(pinned_usr));
 					}
 					else if (command === "/unpinallmsg") {
 						let infoBlock = text.split(" ");
 						let whereChat = infoBlock[1];
 						if (whereChat && Number(whereChat) > 0) {
 							await unpinAllChatMessages(url, whereChat);
-							await sendMessage(url, env.DESTINATION, `All pinned messages by you have been removed for the specified chat ${whereChat}, if there were any.`, pc_dest, silent_dest, whereChat);
+							await sendMessage(url, env.DESTINATION, `All pinned messages by you have been removed for the specified chat ${whereChat}, if there were any.`, pc_dest, silent_dest, messageActionsKeyboard(whereChat));
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "To unpin all messages for a user you must provide the userId.", pc_dest, silent_dest);
@@ -777,7 +807,7 @@ export default {
 					else if (pinned_usr) {
 						if (text) {
 							const sentMessage = await sendMessage(url, pinned_usr, text, pc_user);
-							await sendMessage(url, env.DESTINATION, `Reply sent to ${pinned_usr}.`, pc_dest, silent_dest, pinned_usr, messageActionsKeyboard(pinned_usr, sentMessage.message_id));
+							await sendMessage(url, env.DESTINATION, `Reply sent to ${pinned_usr}.`, pc_dest, silent_dest, messageActionsKeyboard(pinned_usr, pinned_usr, sentMessage.message_id, true, true));
 						}
 						else {
 							await sendMedia(url, payload.message, env.DESTINATION, pinned_usr, pc_user, pc_dest, silent_user, silent_dest);
@@ -816,29 +846,23 @@ export default {
 								else {
 									await sendMessage(url, chatId, `Welcome back, ${user}!`, pc_user, silent_user);
 								}
-								await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} started the bot.`, pc_dest, silent_dest, chatId);
+								await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} started the bot.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
 							} catch (err) {
-								await sendMessage(url, env.DESTINATION, `An error occurred while saving the new user: ${err}.`, pc_dest, silent_dest, chatId);
+								await sendMessage(url, env.DESTINATION, `An error occurred while saving the new user: ${err}.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
 							}
 						}
 						else if (text === "/help") {
 							await sendMessage(url, chatId, `This bot forward all messages you send to ${nick}. Through this bot, ${nick} can reply you.`, pc_user, silent_user);
-							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /help.`, pc_dest, silent_dest, chatId);
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /help.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
 						}
 						else if (text === "/support") {
-							const message =  "Crypto: \n BTC - bc1qmghylewphuxsd7khyn2pkpakmewyjm9qjfqkjt \n Network: Bitcoin \n\n" +
-											"Contact me for different assests. \n\n" +
-											"Sponsor: \n GitHub sponsor - https://github.com/sponsors/Mqtth3w, you can also sponsor just one time. \n\n" + 
-											"Buy me a pizza - https://buymeacoffee.com/mqtth3w \n\n" +
-											"liberapay sponsor - https://liberapay.com/mqtth3w \n\n" +
-											"Donate to support my projects.";
-							await sendMessage(url, chatId, message, pc_user, silent_user);
-							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /support.`, pc_dest, silent_dest, chatId);
+							await sendMessage(url, chatId, supportMessage, pc_user, silent_user);
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /support.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
 						}
 						else {
 							await sendMessage(url, chatId, `Message sent to ${nick}.`, pc_user, silent_user);
 							await forwardMessage(url, env.DESTINATION, chatId, messageId, pc_dest, silent_dest);
-							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo}.`, pc_dest, silent_dest, chatId);
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo}.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
 						}
 					}
 				}
