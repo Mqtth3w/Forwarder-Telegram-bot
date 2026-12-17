@@ -57,7 +57,7 @@ async function sendMessage(url, cId, txt, pc = true, s = false, keyboard) {
 		body: JSON.stringify(payload),
 	});
 	const data = await response.json();
-	return data.result;
+	return data.result || data;
 };
 
 
@@ -91,7 +91,7 @@ function messageActionsKeyboard(prf = null, cId = null, mId = null, pu = false, 
 				},
 				{
 					text: "Unblock",
-					callback_data: `Unblock:${prf}`,
+					callback_data: `unblock:${prf}`,
 				}
 			]
 		);
@@ -144,7 +144,7 @@ async function deleteMessage(url, cId, mId) {
 		body: JSON.stringify(payload),
 	}); 
 	const data = await response.json();
-	return data.result;
+	return data.result || data;
 };
 
 /**
@@ -245,7 +245,7 @@ async function pinChatMessage(url, cId, mId, dn = false) {
 		body: JSON.stringify(payload),
 	});
 	const data = await response.json();
-	return data.result;
+	return data.result || data;
 };
 
 /**
@@ -268,7 +268,7 @@ async function unpinChatMessage(url, cId, mId) {
 		body: JSON.stringify(payload),
 	});
 	const data = await response.json();
-	return data.result;
+	return data.result || data;
 };
 
 /**
@@ -454,13 +454,49 @@ async function getCurrentState(url, db, dest, pc = false, s = false) {
  */
 async function updateCurrentState(url, db, dest, pc = false, s = false) {
     try {
-        db.prepare(`UPDATE state
+        await db.prepare(`UPDATE state
             SET suspended = ?, custom_susp = ?, pinned_usr = ?, pc_user = ?, pc_dest = ?, silent_user = ?, silent_dest = ?;`
 			).bind(suspended.toString(), custom_susp, pinned_usr, pc_user.toString(), pc_dest.toString(), silent_user.toString(), silent_dest.toString()).run();
     } catch (err) {
         await sendMessage(url, dest, `An error occurred while updating the current state: ${err}.`, pc, s);
     }
 };
+
+/**
+ * Block or unblock a user in the database.
+ *
+ * @param {string} url - The root URL for the Telegram bot API, e.g., `https://api.telegram.org/bot<token>/`.
+ * @param {object} db - The database connection object.
+ * @param {number|string} dest - The chat ID of the destination where the error message will be sent in case of an issue.
+ * @param {number|string} userId - User ID to update.
+ * @param {boolean} block - true to block, false to unblock.
+ * @param {boolean} [isButton=false] - Wheter to inform @dest with a message.
+ * @param {boolean} [pc=false] - Whether to protect the content of the error message. Defaults to false.
+ * @param {boolean} [s=false] - Whether to sende the message with no sound. Defaults to false.
+ * @returns {Promise<string>} This function returns the result message.
+ */
+async function setUserBlockStatus(url, db, dest, userId, block, isButton = false, pc = false, s = false) {
+    const status = block ? "blocked" : "unblocked";
+    try {
+        const result = await db.prepare("UPDATE users SET isblocked = ? WHERE id = ?")
+            .bind(block.toString(), userId)
+            .run();
+		if (result.meta.changes === 0) {
+            const errorMessage = `User ${userId} does not exist.`;
+            if (!isButton) {
+                await sendMessage(url, dest, errorMessage, pc, s);
+            }
+            return errorMessage;
+        }
+		if (!isButton) {
+			await sendMessage(url, dest, `User ${userId} ${status}.`, pc, s, messageActionsKeyboard(userId, null, null, false, false, true));
+		}
+		return `User ${status}. if ${!block ? "blocked" : "unblocked"}.`;
+    } catch (err) {
+        await sendMessage(url, dest, `An error occurred while saving the ${status} user: ${err}.`, pc, s, messageActionsKeyboard(userId));
+		return "An error occurred while saving the user blocked status.";
+    }
+}
 
 /**
  * Handles incoming requests to the Cloudflare Worker.
@@ -514,27 +550,22 @@ export default {
 					const action = parts[0];
 					const chatId = parts[1];
 					const messageId = parts[2];
-					if (
-						!["pin", "unpin", "delete"].includes(action) ||
-						!chatId ||
-						!/^\d+$/.test(chatId) ||
-						!messageId ||
-						!/^\d+$/.test(messageId)
-					) {
-						throw new Error("Invalid button data.");
+					if (["block", "unblock"].includes(action)) {
+						answerText = await setUserBlockStatus(url, env.db, env.DESTINATION, chatId, action === "block", true, pc_dest, silent_dest);
 					}
-
-					if (action === "pin") {
-						await pinChatMessage(url, chatId, messageId);
-						answerText = "Message pinned, if exists.";
-					}
-					else if (action === "unpin") {
-						await unpinChatMessage(url, chatId, messageId);
-						answerText = "Message unpinned, if exists.";
-					}
-					else if (action === "delete") {
-						await deleteMessage(url, chatId, messageId);
-						answerText = "Message deleted, if exists.";
+					else if (["pin", "unpin", "delete"].includes(action)) {
+						if (action === "pin") {
+							await pinChatMessage(url, chatId, messageId);
+							answerText = "Message pinned, if exists.";
+						}
+						else if (action === "unpin") {
+							await unpinChatMessage(url, chatId, messageId);
+							answerText = "Message unpinned, if exists.";
+						}
+						else if (action === "delete") {
+							await deleteMessage(url, chatId, messageId);
+							answerText = "Message deleted, if exists.";
+						}
 					}
 				}
 				catch (err) {
@@ -591,29 +622,10 @@ export default {
 					else if (command === "/start") {
 						await sendMessage(url, env.DESTINATION, "Hello, chief!", pc_dest, silent_dest);
 					}
-					else if (command === "/block") {
+					else if (command === "/block" || command === "/unblock") {
 						let infoBlock = text.split(" "); // Check if they are already blocked may be expensive
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
-							try {
-								await env.db.prepare("UPDATE users SET isblocked = ? WHERE id = ?").bind("true", infoBlock[1]).run();
-								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} blocked.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
-							} catch (err) {
-								await sendMessage(url, env.DESTINATION, `An error occurred while saving the blocked user: ${err}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
-							}
-						}
-						else {
-							await sendMessage(url, env.DESTINATION, "Invalid User ID.", pc_dest, silent_dest);
-						}
-					}
-					else if(command === "/unblock") {
-						let infoBlock = text.split(" "); // Check if they are already unblocked may be expensive
-						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
-							try {
-								await env.db.prepare("UPDATE users SET isblocked = ? WHERE id = ?").bind("false", infoBlock[1]).run();
-								await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]} unblocked.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
-							} catch (err) {
-								await sendMessage(url, env.DESTINATION, `An error occurred while saving the unblocked user: ${err}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
-							}
+							await setUserBlockStatus(url, env.db, env.DESTINATION, infoBlock[1], command === "/block", false, pc_dest, silent_dest);
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "Invalid User ID.", pc_dest, silent_dest);
@@ -670,7 +682,7 @@ export default {
 					else if (command === "/show") {
 						let infoBlock = text.split(" ");
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
-							await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1]));
+							await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1], null, null, false, false, true));
 						}
 						else {
 							await sendMessage(url, env.DESTINATION, "Invalid User ID.", pc_dest, silent_dest);
@@ -853,16 +865,16 @@ export default {
 						}
 						else if (text === "/help") {
 							await sendMessage(url, chatId, `This bot forward all messages you send to ${nick}. Through this bot, ${nick} can reply you.`, pc_user, silent_user);
-							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /help.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /help.`, pc_dest, silent_dest, messageActionsKeyboard(chatId, null, null, false, false, true));
 						}
 						else if (text === "/support") {
 							await sendMessage(url, chatId, supportMessage, pc_user, silent_user);
-							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /support.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} typed /support.`, pc_dest, silent_dest, messageActionsKeyboard(chatId, null, null, false, false, true));
 						}
 						else {
 							await sendMessage(url, chatId, `Message sent to ${nick}.`, pc_user, silent_user);
 							await forwardMessage(url, env.DESTINATION, chatId, messageId, pc_dest, silent_dest);
-							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo}.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
+							await sendMessage(url, env.DESTINATION, `${info} ${extraInfo}.`, pc_dest, silent_dest, messageActionsKeyboard(chatId, null, null, false, false, true));
 						}
 					}
 				}
