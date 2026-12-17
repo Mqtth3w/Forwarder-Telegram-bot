@@ -50,8 +50,8 @@ https://t.me/Mqtth3w_support_bot
 ### 😎 DESTINATION 
 - Start the bot.
 - To reply do reply at the message with the ID of the sender. You can reply with text, photo, video, audio, voice, animation, sticker, contact, document and location.
-- `/block <Sender ID>` blocks the sender. <!-- &lt;replace with senderID&gt; -->
-- `/unblock <Sender ID>` unblocks the sender.
+- `/block <Sender ID>` blocks the sender. You can also block the sender with the inline keyboard button on service messages.
+- `/unblock <Sender ID>` unblocks the sender. You can also unblock the sender with the inline keyboard button on service messages.
 - `/suspend <Optionally insert here a custom sentence>` suspends the service. Means that when a user uses the bot, they will receive a message: "Sorry, the service is temporarily suspended. [+custom sentence]". So the DESTINATION will not be informed. Example: `/suspend I'm in vacation` then the user will receive "Sorry, the service is temporarily suspended. I'm in vacation". You can also use the suspend command to change the custom sentence, sending it again with a new sentence.
 - `/unsuspend` unsuspends the service. When you unsuspend, you clear the custom sentence.
 - `/help` gives you a link to this User guide and FAQ.
