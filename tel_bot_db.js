@@ -539,13 +539,6 @@ export default {
 				const callback = payload.callback_query;
 				let answerText = "";
 				try {
-					// Only the destination is allowed to use these buttons.
-					if (
-						String(callback.from.id) !== String(env.DESTINATION) ||
-						String(callback.message?.chat?.id) !== String(env.DESTINATION)
-					) {
-						throw new Error("Unauthorized.");
-					}
 					const parts = (callback.data || "").split(":");
 					const action = parts[0];
 					const chatId = parts[1];
@@ -783,9 +776,7 @@ export default {
 						try {
 							const { results } = await env.db.prepare(`
 								SELECT
-									COUNT(*) AS total_users,
-									SUM(CASE WHEN isblocked = 'true' THEN 1 ELSE 0 END) AS blocked,
-									SUM(CASE WHEN is_bot = 'true' THEN 1 ELSE 0 END) AS bots
+									COUNT(*) AS total_users, SUM(CASE WHEN isblocked = 'true' THEN 1 ELSE 0 END) AS blocked, SUM(CASE WHEN is_bot = 'true' THEN 1 ELSE 0 END) AS bots
 								FROM users
 							`).all();
 							const stats = results[0];
