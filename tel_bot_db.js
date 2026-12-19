@@ -514,6 +514,7 @@ export default {
 		}
 		if (request.method === "POST") {
 			let url = `https://api.telegram.org/bot${env.API_KEY}/`;
+			await getCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
 			const payload = await request.json();
 			if ('message' in payload && payload.message.pinned_message) {
 				const chatId = String(payload.message.chat.id);
@@ -577,7 +578,6 @@ export default {
 				});
 			}
 			else if ('message' in payload) {
-				await getCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
 				let chatId = payload.message.chat.id.toString();
 				const messageId = payload.message.message_id;
 				const text = payload.message.text || "";
