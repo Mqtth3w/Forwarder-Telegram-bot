@@ -528,7 +528,7 @@ export default {
 					const info = `${chatId}  ${user}${username ? ` @${username}` : ""}`;
 					const lang = payload.message.from.language_code;
 					const is_bot = payload.message.from.is_bot.toString();
-					let extraInfo = `language_code:${lang} is_bot:${is_bot}`;
+					const extraInfo = `language_code:${lang} is_bot:${is_bot}`;
 					await sendMessage(url, env.DESTINATION, `${info} ${extraInfo} pinned the following message.`, pc_dest, silent_dest, messageActionsKeyboard(chatId));
 					const result = await forwardMessage(url, env.DESTINATION, chatId, pinnedMessageId, pc_dest, silent_dest);
 					if (!result.ok) {
@@ -578,15 +578,15 @@ export default {
 				});
 			}
 			else if ('message' in payload) {
-				let chatId = payload.message.chat.id.toString();
+				const chatId = payload.message.chat.id.toString();
 				const messageId = payload.message.message_id;
 				const text = payload.message.text || "";
 				if (chatId === env.DESTINATION) {
-					let command = text.split(" ")[0];
+					const command = text.split(" ")[0];
 					if ('reply_to_message' in payload.message) {
 						// Send reply, get first the original sender id
-						let infoSender = payload.message.reply_to_message.text || "";
-						let infoArr = infoSender.split(" ");
+						const infoSender = payload.message.reply_to_message.text || "";
+						const infoArr = infoSender.split(" ");
 						const senderId = infoArr[0];
 						if (senderId && Number(senderId) > 0) {
 							if (command === "/del") {
@@ -616,7 +616,7 @@ export default {
 						await sendMessage(url, env.DESTINATION, "Hello, chief!", pc_dest, silent_dest);
 					}
 					else if (command === "/block" || command === "/unblock") {
-						let infoBlock = text.split(" "); // Check if they are already blocked may be expensive
+						const infoBlock = text.split(" "); // Check if they are already blocked may be expensive
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							await setUserBlockStatus(url, env.db, env.DESTINATION, infoBlock[1], command === "/block", false, pc_dest, silent_dest);
 						}
@@ -625,7 +625,7 @@ export default {
 						}
 					}
 					else if (command === "/suspend") {
-						let firstSpaceIndex = text.indexOf(' ');
+						const firstSpaceIndex = text.indexOf(' ');
 						if (firstSpaceIndex !== -1) {
 							custom_susp = text.slice(firstSpaceIndex + 1);
 						}
@@ -655,7 +655,7 @@ export default {
 						}
 					}
 					else if (command === "/pin") {
-						let infoBlock = text.split(" ");
+						const infoBlock = text.split(" ");
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							pinned_usr = infoBlock[1];
 							await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
@@ -666,14 +666,13 @@ export default {
 						}
 					}
 					else if (command === "/unpin") {
-						let msg = `User ${pinned_usr} unpinned.`;
-						let ex_pinned = pinned_usr;
+						const ex_pinned = pinned_usr;
 						pinned_usr = "";
 						await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
-						await sendMessage(url, env.DESTINATION, msg, pc_dest, silent_dest, messageActionsKeyboard(ex_pinned));
+						await sendMessage(url, env.DESTINATION, `User ${pinned_usr} unpinned.`, pc_dest, silent_dest, messageActionsKeyboard(ex_pinned));
 					}
 					else if (command === "/show") {
-						let infoBlock = text.split(" ");
+						const infoBlock = text.split(" ");
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							await sendMessage(url, env.DESTINATION, `User ${infoBlock[1]}.`, pc_dest, silent_dest, messageActionsKeyboard(infoBlock[1], null, null, false, false, true));
 						}
@@ -690,7 +689,7 @@ export default {
 						}
 					}
 					else if (command === "/delete") {
-						let infoBlock = text.split(" ");
+						const infoBlock = text.split(" ");
 						if (infoBlock[1] && Number(infoBlock[1]) > 0) {
 							try {
 								await env.db.prepare("DELETE FROM users WHERE id = ?").bind(infoBlock[1]).run();
@@ -704,9 +703,9 @@ export default {
 						}
 					}
 					else if (command === "/broadcast") {
-						let firstSpaceIndex = text.indexOf(' ');
+						const firstSpaceIndex = text.indexOf(' ');
 						if (firstSpaceIndex !== -1) {
-							let msg = text.slice(firstSpaceIndex + 1);
+							const msg = text.slice(firstSpaceIndex + 1);
 							try {
 								const { results } = await env.db.prepare("SELECT id FROM users").all();
 								if (results.length > 0) {
@@ -729,29 +728,29 @@ export default {
 					else if (command === "/pcuser") {
 						pc_user = !pc_user;
 						await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
-						let msg = pc_user ? `User content protection is enabled.` : `User content protection is disabled.`;
+						const msg = pc_user ? `User content protection is enabled.` : `User content protection is disabled.`;
 						await sendMessage(url, env.DESTINATION, msg, pc_dest, silent_dest);
 					}
 					else if (command === "/pcdest") {
 						pc_dest = !pc_dest;
 						await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
-						let msg = pc_dest ? `Destionation content protection is enabled.` : `Destination content protection is disabled.`;
+						const msg = pc_dest ? `Destionation content protection is enabled.` : `Destination content protection is disabled.`;
 						await sendMessage(url, env.DESTINATION, msg, pc_dest, silent_dest);
 					}
 					else if (command === "/silentuser") {
 						silent_user = !silent_user;
 						await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
-						let msg = silent_user ? `User sound notifications are disabled.` : `User sound notifications are enabled.`;
+						const msg = silent_user ? `User sound notifications are disabled.` : `User sound notifications are enabled.`;
 						await sendMessage(url, env.DESTINATION, msg, pc_dest, silent_dest);
 					}
 					else if (command === "/silentdest") {
 						silent_dest = !silent_dest;
 						await updateCurrentState(url, env.db, env.DESTINATION, pc_dest, silent_dest);
-						let msg = silent_dest ? `Destination sound notifications are disabled.` : `Destination sound notifications are enabled.`;
+						const msg = silent_dest ? `Destination sound notifications are disabled.` : `Destination sound notifications are enabled.`;
 						await sendMessage(url, env.DESTINATION, msg, pc_dest, silent_dest);
 					}
 					else if (command === "/state") {
-						let message = `Current state configuration\n\n` +
+						const message = `Current state configuration\n\n` +
 							`Service suspended: ${suspended}\n` +
 							`Custom suspend phrase: ${custom_susp}\n` +
 							`Pinned user: ${pinned_usr}\n` +
@@ -762,8 +761,8 @@ export default {
 						await sendMessage(url, env.DESTINATION, message, pc_dest, silent_dest, messageActionsKeyboard(pinned_usr));
 					}
 					else if (command === "/unpinallmsg") {
-						let infoBlock = text.split(" ");
-						let whereChat = infoBlock[1];
+						const infoBlock = text.split(" ");
+						const whereChat = infoBlock[1];
 						if (whereChat && Number(whereChat) > 0) {
 							await unpinAllChatMessages(url, whereChat);
 							await sendMessage(url, env.DESTINATION, `All pinned messages by you have been removed for the specified chat ${whereChat}, if there were any.`, pc_dest, silent_dest, messageActionsKeyboard(whereChat));
@@ -789,8 +788,8 @@ export default {
 						}
 					}
 					else if (command === "/search") {
-						let infoBlock = text.split(" ");
-						let username = infoBlock[1];
+						const infoBlock = text.split(" ");
+						const username = infoBlock[1];
 						if (username) {
 							try {
 								const { results } = await env.db.prepare("SELECT * FROM users WHERE LOWER(username) like LOWER(?)")
@@ -837,7 +836,7 @@ export default {
 						const info = `${chatId}  ${user}${username ? ` @${username}` : ""}`;
 						const lang = payload.message.from.language_code;
 						const is_bot = payload.message.from.is_bot.toString();
-						let extraInfo = `language_code:${lang} is_bot:${is_bot} prev_msg_id:${messageId}`;
+						const extraInfo = `language_code:${lang} is_bot:${is_bot} prev_msg_id:${messageId}`;
 						if (text === "/start") {
 							try {
 								const { results } = await env.db.prepare("SELECT * FROM users WHERE id = ?").bind(chatId).all();
